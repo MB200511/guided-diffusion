@@ -631,18 +631,27 @@ class UNetModel(nn.Module):
         self.middle_block.apply(convert_module_to_f32)
         self.output_blocks.apply(convert_module_to_f32)
 
-    def forward(self, x, timesteps, y=None):
+    def forward(
+            self,
+            x,
+            timesteps,
+            y=None,
+            return_intermediate: bool = False):
         """
         Apply the model to an input batch.
 
+        :param return_intermediate: Flag for returning intermediate outputs
         :param x: an [N x C x ...] Tensor of inputs.
         :param timesteps: a 1-D batch of timesteps.
         :param y: an [N] Tensor of labels, if class-conditional.
         :return: an [N x C x ...] Tensor of outputs.
         """
         assert (y is not None) == (
-            self.num_classes is not None
+                self.num_classes is not None
         ), "must specify y if and only if the model is class-conditional"
+
+        intermediate_idx = [5, 8, 12, 17]
+        intermediates = []
 
         hs = []
         emb = self.time_embed(timestep_embedding(timesteps, self.model_channels))
@@ -656,11 +665,17 @@ class UNetModel(nn.Module):
             h = module(h, emb)
             hs.append(h)
         h = self.middle_block(h, emb)
-        for module in self.output_blocks:
+        for idx, module in enumerate(self.output_blocks):
             h = th.cat([h, hs.pop()], dim=1)
             h = module(h, emb)
-        h = h.type(x.dtype)
-        return self.out(h)
+            if return_intermediate and idx in intermediate_idx:
+                intermediates.append(h)
+
+        if return_intermediate:
+            return intermediates
+        else:
+            h = h.type(x.dtype)
+            return self.out(h)
 
 
 class SuperResModel(UNetModel):
