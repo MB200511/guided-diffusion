@@ -636,7 +636,7 @@ class UNetModel(nn.Module):
             x,
             timesteps,
             y=None,
-            return_intermediate: bool = False):
+            return_intermediate = None):
         """
         Apply the model to an input batch.
 
@@ -650,7 +650,6 @@ class UNetModel(nn.Module):
                 self.num_classes is not None
         ), "must specify y if and only if the model is class-conditional"
 
-        intermediate_idx = [5, 8, 12, 17]
         intermediates = []
 
         hs = []
@@ -668,10 +667,10 @@ class UNetModel(nn.Module):
         for idx, module in enumerate(self.output_blocks):
             h = th.cat([h, hs.pop()], dim=1)
             h = module(h, emb)
-            if return_intermediate and idx in intermediate_idx:
+            if return_intermediate is not None and idx in return_intermediate:
                 intermediates.append(h)
 
-        if return_intermediate:
+        if return_intermediate is not None:
             return intermediates
         else:
             h = h.type(x.dtype)
